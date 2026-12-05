@@ -1,0 +1,431 @@
+<title>경주월드 오픈런 여행</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: 한 줄 세로 흐름. 예매 마감 → 이동수단 계산 → 일정표(탭) → 체크리스트 */
+:root{
+  --bg:#f2f4f7; --surface:#ffffff; --ink:#18202e; --muted:#5b6578; --line:#dde2ea;
+  --accent:#1d5b78; --accent-soft:#e3eef4; --warn:#a6560f; --warn-soft:#fbefe2; --good:#2f7a4f;
+  --display:"Gowun Batang",ui-serif,Georgia,serif;
+  --body:"IBM Plex Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161f; --surface:#19202b; --ink:#e6eaf1; --muted:#9aa4b5; --line:#2a3342;
+  --accent:#6fb3d3; --accent-soft:#1c3140; --warn:#f0a35c; --warn-soft:#3a2816; --good:#6cc28f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161f; --surface:#19202b; --ink:#e6eaf1; --muted:#9aa4b5; --line:#2a3342;
+  --accent:#6fb3d3; --accent-soft:#1c3140; --warn:#f0a35c; --warn-soft:#3a2816; --good:#6cc28f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.6;margin:0}
+.wrap{max-width:860px;margin:0 auto;padding-inline:16px;padding-block:32px 64px;display:flex;flex-direction:column;gap:40px}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.3}
+h1{font-size:clamp(28px,6vw,40px)}
+h2{font-size:22px}
+.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--muted);font-weight:500}
+.sub{color:var(--muted);margin:6px 0 0}
+section{display:flex;flex-direction:column;gap:14px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--muted)}
+
+/* 예매 */
+.book-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.book{background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.book .when{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.book .date{font-weight:700;font-size:17px}
+.dday{font-family:var(--mono);color:var(--warn);font-weight:500}
+.book ul{margin:0;padding-left:18px}
+.book li span{color:var(--muted);font-size:13px}
+
+/* 컨트롤 */
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;border:0;background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface);font-weight:700}
+.seg button:focus-visible,.stepper button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stepper{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px}
+.stepper button{font:inherit;width:32px;height:32px;border:0;border-radius:6px;background:var(--accent-soft);color:var(--ink);cursor:pointer;font-weight:700}
+.stepper output{min-width:48px;text-align:center;font-weight:700}
+
+/* 비용 */
+.cost{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.cost-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.opt{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.opt.best{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+.opt .name{font-size:13px;color:var(--muted)}
+.opt .pp{font-size:22px;font-weight:700}
+.opt .tot{font-size:13px;color:var(--muted)}
+.opt .tag{font-size:12px;color:var(--good);font-weight:700}
+.verdict{background:var(--accent-soft);border-radius:8px;padding:12px 14px}
+details{font-size:13px;color:var(--muted)}
+details summary{cursor:pointer}
+.tradeoff{width:100%;border-collapse:collapse;font-size:14px}
+.tradeoff th,.tradeoff td{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+.tradeoff th{font-weight:500;color:var(--muted);white-space:nowrap}
+.scroll{overflow-x:auto}
+
+/* 일정 */
+.day{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.day-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
+.day-head h3{margin:0;font-size:17px}
+.day-head .tagline{font-size:13px;color:var(--muted)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:62px 1fr;gap:12px;padding:9px 0;border-top:1px dashed var(--line)}
+.tl li:first-child{border-top:0}
+.tl .t{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--accent);font-weight:500}
+.tl .w{min-width:0}
+.tl .w b{font-weight:700}
+.tl .w small{display:block;color:var(--muted);font-size:13px}
+.tl li.move .t{color:var(--muted)}
+.tl li.key{background:linear-gradient(90deg,var(--accent-soft),transparent 70%);border-radius:6px}
+.tl li.key .t{padding-left:6px}
+
+/* 체크리스트 */
+.check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.check label{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+.check input{margin-top:5px;accent-color:var(--accent)}
+.check input:checked+span{color:var(--muted);text-decoration:line-through}
+.check small{display:block;color:var(--muted);font-size:13px;text-decoration:none}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.share-box{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--accent-soft);border-radius:10px;padding:14px 16px}
+.share-box small{display:block;color:var(--muted);font-size:13px}
+.share-box button{font:inherit;font-weight:700;border:0;border-radius:8px;background:var(--accent);color:var(--surface);padding:10px 16px;cursor:pointer}
+.share-box button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#dmText{width:100%;font:13px/1.5 var(--body);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
+.budget{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:14px;min-width:420px}
+.budget th,.budget td{padding:9px 12px;text-align:left;border-top:1px solid var(--line);vertical-align:top}
+.budget thead th{border-top:0;color:var(--muted);font-weight:500}
+.budget td small{display:block;font-family:var(--body);font-size:12px;color:var(--muted)}
+.budget tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.tip{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.tip ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">서울 출발 · 1박 2일</div>
+    <h1>경주월드 오픈런 여행</h1>
+    <p class="sub"><span class="num">2027.02.20</span>(토) – <span class="num">02.21</span>(일) · 2일차는 두 안 모두 경주월드 10:00–18:00 풀타임</p>
+  </header>
+
+  <section class="share" aria-labelledby="h-share">
+    <h2 id="h-share" class="sr">카톡으로 보내기</h2>
+    <div class="share-box">
+      <div><b>단톡방에 보낼 요약</b><small>버튼을 누르면 일정, 예산, 유의사항 요약이 복사돼요. 카톡에 그대로 붙여넣으면 돼요.</small></div>
+      <button type="button" id="copyBtn">요약 복사</button>
+    </div>
+    <textarea id="dmText" readonly rows="8" hidden></textarea>
+  </section>
+
+  <section aria-labelledby="h-book">
+    <h2 id="h-book">KTX 예매 오픈일</h2>
+    <p class="note" style="margin:0">코레일은 출발 2개월 전 오전 7시에 예매가 열려요. KTX로 가면 이 두 날 아침에 바로 잡아야 해요.</p>
+    <div class="book-grid">
+      <div class="book">
+        <div class="when"><span class="date"><span class="num">12/20</span>(일) <span class="num">07:00</span></span><span class="dday" data-target="2026-12-20"></span></div>
+        <div>2/20(토) 가는 열차</div>
+        <ul>
+          <li>A안: 서울 → 부산, 부산 → 신경주 <span>(2장 모두)</span></li>
+          <li>B안: 서울 → 신경주</li>
+        </ul>
+      </div>
+      <div class="book">
+        <div class="when"><span class="date"><span class="num">12/21</span>(월) <span class="num">07:00</span></span><span class="dday" data-target="2026-12-21"></span></div>
+        <div>2/21(일) 오는 열차</div>
+        <ul>
+          <li>공통: 신경주 → 서울 <span>(19:30 이후 출발편)</span></li>
+          <li>18:00 퇴장 후 역까지 택시로 30~40분 걸려요</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-cost">
+    <h2 id="h-cost">KTX vs 자동차</h2>
+    <div class="cost">
+      <div class="controls">
+        <div class="stepper" role="group" aria-label="인원">
+          <button type="button" id="minus" aria-label="인원 줄이기">−</button>
+          <output id="n" class="num">5명</output>
+          <button type="button" id="plus" aria-label="인원 늘리기">+</button>
+        </div>
+        <div class="seg" role="group" aria-label="비용 기준 플랜">
+          <button type="button" data-costplan="A" aria-pressed="false">A안 (부산 경유)</button>
+          <button type="button" data-costplan="B" aria-pressed="true">B안 (경주 직행)</button>
+        </div>
+      </div>
+      <div class="cost-rows" id="costRows"></div>
+      <div class="verdict" id="verdict"></div>
+      <div class="scroll">
+        <table class="tradeoff">
+          <tr><th></th><th>KTX</th><th>자동차</th></tr>
+          <tr><th>편도 시간</th><td>서울 → 신경주 약 2시간 10분</td><td>서울 → 경주 약 4시간, 일요일 상행은 5시간 이상</td></tr>
+          <tr><th>술</th><td>다 같이 마실 수 있음</td><td>운전자는 이동 끝날 때까지 금주</td></tr>
+          <tr><th>2일차 귀가</th><td>20시쯤 열차 → 22시대 서울 도착</td><td>18:30 출발 → 23시~자정 도착, 8시간 놀고 운전</td></tr>
+          <tr><th>경주 안 이동</th><td>택시 (4명당 1대)</td><td>자유롭게. 주차 걱정 거의 없음</td></tr>
+        </table>
+      </div>
+      <details>
+        <summary>계산 기준 (예상치)</summary>
+        <p>KTX 일반실 성인 편도: 서울–부산 59,800원, 부산–신경주 11,000원, 서울–신경주 49,300원. 경주 안 택시는 대당 B안 85,000원, A안 60,000원 정도로 잡았어요.<br>
+        자동차: 연비 12km/L, 휘발유 1,650원/L. 왕복 거리 B안 740km, A안 850km. 통행료 B안 40,000원, A안 46,000원에 부산 주차 10,000원 추가.<br>
+        승합차(9인승) 렌트는 2일 300,000원, 연비 9km/L로 잡았어요. 실제 요금은 예매 시점에 꼭 다시 확인하세요.</p>
+      </details>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-plan">
+    <h2 id="h-plan">일정표</h2>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="플랜">
+        <button type="button" data-plan="A" aria-pressed="true">A안 · 부산 경유</button>
+        <button type="button" data-plan="B" aria-pressed="false">B안 · 경주 직행</button>
+      </div>
+      <div class="seg" role="group" aria-label="이동수단">
+        <button type="button" data-mode="ktx" aria-pressed="true">KTX</button>
+        <button type="button" data-mode="car" aria-pressed="false">자동차</button>
+      </div>
+    </div>
+    <div class="day" id="day1"></div>
+    <div class="day" id="day2"></div>
+    <p class="note" style="margin:0">KTX 시간은 대략이에요. 실제 열차 시간은 코레일에서 확인하세요. 특히 신경주 → 서울 막차는 꼭 보세요.</p>
+  </section>
+
+
+  <section aria-labelledby="h-budget">
+    <h2 id="h-budget">예상 예산 (1인)</h2>
+    <p class="note" style="margin:0">5명, B안 기준 예상 금액이에요. 실제 요금은 예약할 때 다시 확인하세요.</p>
+    <div class="scroll">
+      <table class="budget">
+        <thead><tr><th>항목</th><th>KTX</th><th>자동차 1대</th></tr></thead>
+        <tbody>
+          <tr><td>서울 ↔ 경주 교통</td><td class="num">9.9만<small>SRT면 약 8.8만</small></td><td class="num">2.8만<small>유류비·통행료 14만 ÷ 5</small></td></tr>
+          <tr><td>경주 안 택시</td><td class="num">3.4만<small>택시 2대 기준</small></td><td class="num">1만<small>술자리 왕복</small></td></tr>
+          <tr><td>숙소 (보문, 토요일)</td><td class="num">4~6만</td><td class="num">4~6만</td></tr>
+          <tr><td>경주월드 자유이용권</td><td class="num">3~4만</td><td class="num">3~4만</td></tr>
+          <tr><td>루지 2~3회</td><td class="num">2~2.5만</td><td class="num">2~2.5만</td></tr>
+          <tr><td>더코드 방탈출</td><td class="num">2.5만</td><td class="num">2.5만</td></tr>
+          <tr><td>식비와 술</td><td class="num">7~8만</td><td class="num">7~8만</td></tr>
+        </tbody>
+        <tfoot><tr><td>합계</td><td class="num">33~37만</td><td class="num">23~27만</td></tr></tfoot>
+      </table>
+    </div>
+    <p class="note" style="margin:0">A안은 KTX 요금이 1인 약 12만이라 조금 더 올라가요. 방탈출 대신 클라이밍(약 2~3만)이 들어가요.</p>
+  </section>
+
+  <section aria-labelledby="h-tips">
+    <h2 id="h-tips">유의사항</h2>
+    <div class="tips">
+      <div class="tip"><b>예매</b><ul>
+        <li>코레일 KTX는 12/20(일), 12/21(월) 오전 7시에 열려요. 일요일 저녁 상행은 빨리 매진돼요.</li>
+        <li>SRT(수서)는 코레일이 아니라 SRT 앱에서 따로 예매해요. 오픈 일정도 달라요.</li>
+        <li>무궁화나 ITX-마음은 5시간 이상 걸려서 비추천이에요.</li>
+      </ul></div>
+      <div class="tip"><b>자동차</b><ul>
+        <li>서울 ↔ 경주는 편도 4시간, 일요일 상행은 5시간 이상이에요.</li>
+        <li>독박 운전이면 KTX를 추천해요. 교대할 사람이 있으면 차가 제일 싸요.</li>
+        <li>1종 보통이면 15인승 이하 승합차까지 운전할 수 있어요. 렌트는 보통 만 21~26세 이상, 면허 1년 이상이에요.</li>
+      </ul></div>
+      <div class="tip"><b>경주 안 이동 (KTX)</b><ul>
+        <li>택시 1대 기준 하루 동선이 약 8~8.5만 원이에요. 경주월드 → 신경주역이 30~40분으로 제일 길어요.</li>
+        <li>5명이면 대형택시 1대가 일반 택시 2대보다 싸요. 경주는 대수가 적어서 미리 불러두세요.</li>
+        <li>신경주역 ↔ 보문단지는 시내버스(700번 계열)도 있어요.</li>
+      </ul></div>
+      <div class="tip"><b>경주월드</b><ul>
+        <li>운영 10:00–18:00. 9시 30분까지 입구에 가서 드라콘부터 타요.</li>
+        <li>롤러코스터는 가방을 들고 못 타요. 가방은 입구 물품보관함에 넣으세요.</li>
+        <li>점심은 11시 30분이나 13시 30분에 먹으면 줄이 짧아요.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-check">
+    <h2 id="h-check">준비 체크리스트</h2>
+    <ul class="check" id="checklist">
+      <li><label><input type="checkbox" id="c1"><span>인원 확정하고 KTX로 갈지 차로 갈지 결정<small>12/19까지. KTX라면 다음 날 아침 7시에 바로 예매해야 해요</small></span></label></li>
+      <li><label><input type="checkbox" id="c2"><span>KTX 가는 편 예매 (12/20 07:00)<small>예매 담당 1명, 실패할 때를 대비해 백업 1명</small></span></label></li>
+      <li><label><input type="checkbox" id="c3"><span>KTX 오는 편 예매 (12/21 07:00)</span></label></li>
+      <li><label><input type="checkbox" id="c4"><span>보문단지 숙소 예약<small>경주월드까지 걸어가거나 택시 기본요금 거리</small></span></label></li>
+      <li><label><input type="checkbox" id="c5"><span>더코드 방탈출 예약 (B안)<small>경주점 위치와 17시대 슬롯 확인. 방 1개 최대 인원도 확인해서 5명이 넘으면 방 2개로</small></span></label></li>
+      <li><label><input type="checkbox" id="c6"><span>경주월드 자유이용권 온라인 구매<small>현장보다 싼 경우가 많아요. 2/21 운영시간 10–18시 다시 확인</small></span></label></li>
+      <li><label><input type="checkbox" id="c8"><span>A안: 부산 클라이밍짐 예약과 대여 확인</span></label></li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function(){
+  const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  const won=v=>Math.round(v/100)*100;
+  const fmt=v=>won(v).toLocaleString('ko-KR')+'원';
+
+  // D-day
+  const today=new Date(); today.setHours(0,0,0,0);
+  document.querySelectorAll('.dday').forEach(el=>{
+    const t=new Date(el.dataset.target+'T00:00:00');
+    const d=Math.round((t-today)/864e5);
+    el.textContent=d>0?'D-'+d:d===0?'오늘!':'오픈됨';
+  });
+
+  // 비용 계산
+  const KTX={A:59800+11000+49300,B:49300*2};
+  const TAXI={A:60000,B:85000};
+  const CAR={A:{km:850,toll:46000,park:10000},B:{km:740,toll:40000,park:0}};
+  const FUEL=1650;
+  let n=parseInt(store.get('trip-n'))||5, costPlan=store.get('trip-costplan')||'B';
+  function calc(){
+    const c=CAR[costPlan];
+    const ktx=KTX[costPlan]*n+TAXI[costPlan]*Math.ceil(n/4);
+    const cars=Math.ceil(n/5);
+    const perCar=c.km/12*FUEL+c.toll+c.park;
+    const car=perCar*cars;
+    const opts=[
+      {name:'KTX + 경주 택시',tot:ktx,note:'택시 '+Math.ceil(n/4)+'대 기준'},
+      {name:'승용차 '+cars+'대',tot:car,note:cars>1?'운전자 '+cars+'명 필요':'5명까지 1대'}
+    ];
+    if(n>=6&&n<=9){opts.push({name:'승합차 렌트 1대',tot:300000+c.km/9*FUEL+c.toll+c.park,note:'9인승, 운전자 1~2명'})}
+    const min=Math.min(...opts.map(o=>o.tot));
+    document.getElementById('costRows').innerHTML=opts.map(o=>`
+      <div class="opt${o.tot===min?' best':''}">
+        <span class="name">${o.name}</span>
+        <span class="pp num">${fmt(o.tot/n)}<small style="font-size:13px;font-weight:400"> /인</small></span>
+        <span class="tot">총 <span class="num">${fmt(o.tot)}</span> · ${o.note}</span>
+        ${o.tot===min?'<span class="tag">가장 저렴</span>':''}
+      </div>`).join('');
+    const diff=ktx-min;
+    let v;
+    if(n<=5){v=`<b>${n}명이면 차가 확실히 싸요.</b> KTX보다 1인당 약 ${fmt(diff/n)} 아껴요. 다만 2일차에 18시까지 놀고 4~5시간 운전해야 하니 운전 교대할 사람을 정해두세요.`}
+    else{v=`<b>${n}명이면 차 ${cars}대나 승합차가 여전히 싸요.</b> 대신 운전자가 여러 명 필요하고 다 같이 이동하기가 번거로워요. 1인당 약 ${fmt(diff/n)} 더 내고 편하게 갈지가 KTX 선택 기준이에요.`}
+    document.getElementById('verdict').innerHTML=v;
+    document.getElementById('n').textContent=n+'명';
+    document.querySelectorAll('[data-costplan]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.costplan===costPlan));
+  }
+  document.getElementById('minus').onclick=()=>{n=Math.max(2,n-1);store.set('trip-n',n);calc()};
+  document.getElementById('plus').onclick=()=>{n=Math.min(12,n+1);store.set('trip-n',n);calc()};
+  document.querySelectorAll('[data-costplan]').forEach(b=>b.onclick=()=>{costPlan=b.dataset.costplan;store.set('trip-costplan',costPlan);calc()});
+
+  // 일정
+  const D1={
+    'A-ktx':['부산에서 놀고 밤에 경주로',[
+      ['08:00','서울역 KTX 출발','부산역 10:40쯤 도착','move'],
+      ['11:00','점심','부산역 근처 돼지국밥이나 밀면'],
+      ['12:30','클라이밍','서면, 해운대 쪽 짐에서 2시간 정도','key'],
+      ['15:00','하나 더 놀기','광안리 산책, 해운대 블루라인파크, 기장 스카이라인 루지 중 택1'],
+      ['18:00','저녁 겸 술','회나 조개구이. KTX라 다 같이 마셔도 OK'],
+      ['20:30','부산역 → 신경주 KTX','약 30분','move'],
+      ['21:10','택시로 보문단지 숙소','약 30분','move'],
+      ['21:45','체크인 후 가볍게 한잔','내일 오픈런이니 적당히'],
+    ]],
+    'A-car':['부산에서 놀고 밤에 경주로',[
+      ['06:30','서울 출발','부산까지 약 4시간 30분','move'],
+      ['11:00','부산 도착, 점심','돼지국밥이나 밀면'],
+      ['12:30','클라이밍','서면, 해운대 쪽 짐에서 2시간 정도','key'],
+      ['15:00','하나 더 놀기','광안리 산책, 해운대 블루라인파크, 기장 스카이라인 루지 중 택1'],
+      ['18:00','저녁','회나 조개구이. 운전자는 금주'],
+      ['19:30','경주로 출발','약 1시간','move'],
+      ['20:30','보문단지 숙소 체크인','차는 숙소에 두기'],
+      ['21:00','숙소 근처에서 다 같이 한잔','운전 끝났으니 운전자도 OK'],
+    ]],
+    'B-ktx':['경주 직행, 경주 안에서 놀기',[
+      ['08:00','서울역 KTX 출발','신경주역 10:10쯤 도착','move'],
+      ['10:30','택시로 황리단길','약 20분. 짐은 숙소에 먼저 맡겨도 돼요','move'],
+      ['11:00','점심','황리단길'],
+      ['13:00','루지월드','보문단지. 2~3회권 추천','key'],
+      ['15:30','숙소 체크인, 휴식','보문단지'],
+      ['17:00','더코드 방탈출','미리 예약','key'],
+      ['19:00','황리단길 저녁 겸 술','여유롭게'],
+      ['22:30','택시로 숙소','약 15분','move'],
+    ]],
+    'B-car':['경주 직행, 경주 안에서 놀기',[
+      ['07:00','서울 출발','경주까지 약 4시간','move'],
+      ['11:00','경주 도착, 점심','황리단길 (공영주차장 이용)'],
+      ['13:00','루지월드','보문단지. 2~3회권 추천','key'],
+      ['15:30','숙소 체크인, 휴식','차는 숙소에 두고 이후는 택시'],
+      ['17:00','더코드 방탈출','미리 예약','key'],
+      ['19:00','황리단길 저녁 겸 술','차를 두고 왔으니 다 같이'],
+      ['22:30','택시로 숙소','약 15분','move'],
+    ]],
+  };
+  const D2={
+    ktx:[
+      ['08:30','아침, 체크아웃','1박 2일이라 백팩 하나면 충분'],
+      ['09:30','경주월드 입구 대기','가방은 입구 물품보관함에. 롤러코스터는 가방 들고 못 타요'],
+      ['10:00','오픈런','드라콘 → 파에톤 → 타임라이더 순서로','key'],
+      ['11:30','점심','12~13시 피크를 피해서'],
+      ['13:00','인기 놀이기구 재탑승','오전에 좋았던 거 다시'],
+      ['16:30','간식, 휴식',''],
+      ['17:00','마감 전 한 바퀴 더','이때 줄이 줄어드는 편'],
+      ['18:00','마감까지 놀고 퇴장','보관함에서 가방 찾고 바로 택시','key'],
+      ['18:30','택시로 신경주역','약 30~40분','move'],
+      ['19:30','신경주역 출발','KTX는 서울역, SRT는 수서역. 둘 다 약 2시간, 21시 30분~22시 도착','move'],
+    ],
+    car:[
+      ['08:30','아침, 체크아웃','짐은 차에'],
+      ['09:30','경주월드 입구 대기','주차 후 바로'],
+      ['10:00','오픈런','드라콘 → 파에톤 → 타임라이더 순서로','key'],
+      ['11:30','점심','12~13시 피크를 피해서'],
+      ['13:00','인기 놀이기구 재탑승','오전에 좋았던 거 다시'],
+      ['16:30','간식, 휴식','운전자는 체력 아끼기'],
+      ['17:00','마감 전 한 바퀴 더','이때 줄이 줄어드는 편'],
+      ['18:00','마감까지 놀고 퇴장','','key'],
+      ['18:30','서울로 출발','일요일 상행이라 23시~자정 도착. 휴게소마다 운전 교대','move'],
+    ],
+  };
+  let plan=store.get('trip-plan')||'A', mode=store.get('trip-mode')||'ktx';
+  const row=r=>`<li class="${r[3]||''}"><span class="t">${r[0]}</span><span class="w"><b>${r[1]}</b>${r[2]?`<small>${r[2]}</small>`:''}</span></li>`;
+  function render(){
+    const d1=D1[plan+'-'+mode];
+    document.getElementById('day1').innerHTML=`<div class="day-head"><h3>1일차 · 2/20(토)</h3><span class="tagline">${d1[0]}</span></div><ol class="tl">${d1[1].map(row).join('')}</ol>`;
+    document.getElementById('day2').innerHTML=`<div class="day-head"><h3>2일차 · 2/21(일)</h3><span class="tagline">경주월드 10:00–18:00 풀타임</span></div><ol class="tl">${D2[mode].map(row).join('')}</ol>`;
+    document.querySelectorAll('[data-plan]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.plan===plan));
+    document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  }
+  document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{plan=b.dataset.plan;store.set('trip-plan',plan);render()});
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('trip-mode',mode);render()});
+
+  // 체크리스트
+  document.querySelectorAll('#checklist input').forEach(c=>{
+    c.checked=store.get('trip-'+c.id)==='1';
+    c.onchange=()=>store.set('trip-'+c.id,c.checked?'1':'0');
+  });
+
+  // 카톡 요약
+  const DM=`[경주월드 오픈런 여행] 2027.2.20(토)~21(일)
+
+■ 일정
+A안: 1일차 부산에서 클라이밍 등 → 밤에 경주 숙소
+B안: 1일차 경주 직행 → 루지 → 더코드 방탈출 → 황리단길 술
+공통 2일차: 경주월드 10:00~18:00 풀타임 (9:30 입구 대기)
+
+■ KTX 예매 (오전 7시 오픈)
+12/20(일): 2/20 가는 편 (A안 서울→부산, 부산→신경주 / B안 서울→신경주)
+12/21(월): 2/21 신경주→서울 19:30 이후 편
+SRT(수서)는 SRT 앱에서 따로 예매
+
+■ 예상 예산 (1인, 5명 B안)
+KTX: 약 33~37만
+자동차 1대: 약 23~27만
+(교통, 택시, 숙소, 경주월드, 루지, 방탈출, 식비 포함 / 예상치)
+
+■ 유의사항
+- 차는 편도 4시간, 일요일 상행 5시간+. 독박 운전이면 KTX 추천
+- 롤러코스터는 가방 못 들고 탐 → 입구 물품보관함
+- KTX면 경주 안은 택시. 5명이면 대형택시 1대가 저렴
+- 숙소는 보문단지 (경주월드 도보권)
+
+상세 일정표: https://claude.ai/artifact/YUwh7vdNJfKmVf7at3oo5i`;
+  const ta=document.getElementById('dmText'); ta.value=DM;
+  document.getElementById('copyBtn').onclick=e=>{
+    const btn=e.currentTarget;
+    const done=()=>{btn.textContent='복사됨';setTimeout(()=>btn.textContent='요약 복사',2000)};
+    const fallback=()=>{ta.hidden=false;ta.focus();ta.select();btn.textContent='아래 글을 길게 눌러 복사'};
+    try{navigator.clipboard.writeText(DM).then(done,fallback)}catch(err){fallback()}
+  };
+
+  calc(); render();
+})();
+</script>
